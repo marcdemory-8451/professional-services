@@ -34,6 +34,7 @@ GCS_BUCKET_SUFFIX_FORMAT="cstudio-%s-tfstate"
 GCS_BUCKET_PREFIX_FORMAT="infra/%s/state"
 BE_SERVICE_NAME="cstudio-be"
 FE_SERVICE_NAME="cstudio-fe"
+SECRET_REGION="us-central1"
 
 # script will automatically set these
 AUTO_FIREBASE_API_KEY=""           # Your Firebase Web API Key
@@ -565,6 +566,7 @@ setup_db_secrets() {
             --data-file=- \
             --replication-policy="automatic" \
             --project="$GCP_PROJECT_ID" \
+			--locations="$SECRET_REGION" \
             --quiet
 
         success "Secret '$SECRET_NAME' created successfully."
