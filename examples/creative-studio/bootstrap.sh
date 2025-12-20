@@ -566,6 +566,7 @@ setup_db_secrets() {
             --data-file=- \
             --replication-policy="automatic" \
             --project="$GCP_PROJECT_ID" \
+			--replication-policy=user-managed \
 			--locations="$SECRET_REGION" \
             --quiet
 
