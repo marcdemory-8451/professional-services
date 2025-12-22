@@ -308,6 +308,7 @@ ensure_admin_permissions() {
     local REQUIRED_ROLES=(
         "roles/artifactregistry.admin"
         "roles/secretmanager.admin"
+        "roles/compute.networkAdmin"
     )
 
     for ROLE in "${REQUIRED_ROLES[@]}"; do
