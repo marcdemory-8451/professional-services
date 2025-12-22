@@ -85,3 +85,16 @@ variable "backend_runtime_secrets" {
   description = "Secrets to mount in the backend container at runtime."
   default     = {}
 }
+
+# VPC Networking variables
+variable "vpc_network_name" {
+  type        = string
+  description = "The name of the existing VPC network"
+  default     = "island-network"
+}
+
+variable "vpc_connector_ip_range" {
+  type        = string
+  description = "IP CIDR range for the VPC connector (must be /28)"
+  default     = "10.0.176.0/28"
+}

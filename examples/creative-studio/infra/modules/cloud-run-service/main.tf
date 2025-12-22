@@ -39,6 +39,13 @@ resource "google_cloud_run_v2_service" "this" {
 
   template {
     service_account = google_service_account.run_sa.email
+
+    # VPC Access for private connectivity
+    vpc_access {
+      connector = var.vpc_connector
+      egress    = "private-ranges-only"
+    }
+
     volumes {
       name = "cloudsql"
       cloud_sql_instance {

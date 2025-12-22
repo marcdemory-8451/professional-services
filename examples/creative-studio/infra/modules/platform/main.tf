@@ -76,6 +76,24 @@ resource "google_cloudbuildv2_repository" "source_repo" {
   remote_uri        = "https://github.com/${var.github_repo_owner}/${var.github_repo_name}.git"
 }
 
+# --- VPC Networking ---
+# Reference to the existing VPC network
+data "google_compute_network" "island_network" {
+  name    = var.vpc_network_name
+  project = var.gcp_project_id
+}
+
+# VPC Connector for serverless access to the VPC
+module "vpc_connector" {
+  source = "../vpc-connector"
+
+  project_id     = var.gcp_project_id
+  region         = var.gcp_region
+  connector_name = "cs-${var.environment}-connector"
+  vpc_network    = data.google_compute_network.island_network.name
+  ip_cidr_range  = var.vpc_connector_ip_range
+}
+
 # Postgres Database related
 # 1. Read the Secret (Created by Bootstrap script)
 data "google_secret_manager_secret_version" "db_password" {
@@ -89,9 +107,12 @@ module "postgresql" {
   source      = "../postgresql"
   project_id  = var.gcp_project_id
   region      = var.gcp_region
-  
+
   # Pass the ACTUAL value to create the user
   db_password = data.google_secret_manager_secret_version.db_password.secret_data
+
+  # VPC network for private IP
+  vpc_network = data.google_compute_network.island_network.id
 }
 
 # --- Service Module Calls ---
@@ -127,9 +148,12 @@ module "backend_service" {
   cloud_sql_connection_name = module.postgresql.connection_name
   db_name                   = module.postgresql.db_name
   db_user                   = module.postgresql.db_user
-  
+
   # Pass the Secret ID reference (NOT the value) for Cloud Run
   db_secret_id              = "creative-studio-db-password"
+
+  # VPC Connector for private connectivity
+  vpc_connector             = module.vpc_connector.connector_id
 }
 
 resource "google_firebase_project" "default" {

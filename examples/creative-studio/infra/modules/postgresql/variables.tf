@@ -17,3 +17,26 @@ variable "region" {}
 variable "db_name" { default = "creative_studio" }
 variable "db_user" { default = "studio_user" }
 variable "db_password" { sensitive = true }
+
+variable "vpc_network" {
+  description = "The VPC network for private IP connectivity"
+  type        = string
+}
+
+variable "private_ip_range_name" {
+  description = "Name of the allocated IP range for Google Service Networking"
+  type        = string
+  default     = "google-managed-services-island-network"
+}
+
+variable "private_ip_address" {
+  description = "Starting IP address for the private range"
+  type        = string
+  default     = "10.1.0.0"
+}
+
+variable "private_ip_prefix_length" {
+  description = "Prefix length for the private IP range"
+  type        = number
+  default     = 16
+}

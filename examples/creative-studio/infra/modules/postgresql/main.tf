@@ -16,6 +16,24 @@ resource "random_id" "db_name_suffix" {
   byte_length = 4
 }
 
+# Reserve a global IP address range for Google Service Networking
+resource "google_compute_global_address" "private_ip_address" {
+  name          = var.private_ip_range_name
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  prefix_length = var.private_ip_prefix_length
+  address       = var.private_ip_address
+  network       = var.vpc_network
+  project       = var.project_id
+}
+
+# Create VPC peering connection to Google Service Networking
+resource "google_service_networking_connection" "private_vpc_connection" {
+  network                 = var.vpc_network
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_ip_address.name]
+}
+
 resource "google_sql_database_instance" "default" {
   name             = "creative-studio-db-${random_id.db_name_suffix.hex}"
   database_version = "POSTGRES_18" # Latest stable version
@@ -32,11 +50,15 @@ resource "google_sql_database_instance" "default" {
     }
 
     ip_configuration {
-      ipv4_enabled = true # Easy connectivity from Cloud Run without VPC peering complexity
+      ipv4_enabled    = false # Disable public IP for security
+      private_network = var.vpc_network
     }
   }
-  
+
   deletion_protection = false # Set to true for production
+
+  # Ensure the VPC peering connection is established before creating the instance
+  depends_on = [google_service_networking_connection.private_vpc_connection]
 }
 
 resource "google_sql_database" "default" {

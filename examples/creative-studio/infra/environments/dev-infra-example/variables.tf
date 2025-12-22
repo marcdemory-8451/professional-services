@@ -115,6 +115,10 @@ variable "apis_to_enable" {
     "iam.googleapis.com",              # Required for IAM management
     "cloudbuild.googleapis.com",       # Required for Cloud Build
     "artifactregistry.googleapis.com", # Required for Artifact Registry
-    "run.googleapis.com"               # Required for Cloud Run
+    "run.googleapis.com",              # Required for Cloud Run
+    "compute.googleapis.com",          # Required for VPC and VPC Connector
+    "servicenetworking.googleapis.com", # Required for Service Networking (Cloud SQL private IP)
+    "vpcaccess.googleapis.com",        # Required for VPC Access Connector
+    "sqladmin.googleapis.com"          # Required for Cloud SQL
   ]
 }

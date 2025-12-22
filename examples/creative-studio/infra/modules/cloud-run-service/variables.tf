@@ -129,3 +129,9 @@ variable "db_secret_id" {
 }
 variable "db_name" { type = string }
 variable "db_user" { type = string }
+
+# VPC Connector
+variable "vpc_connector" {
+  description = "VPC Access Connector for private connectivity"
+  type        = string
+}
