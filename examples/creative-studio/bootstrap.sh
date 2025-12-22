@@ -309,6 +309,15 @@ ensure_admin_permissions() {
         "roles/artifactregistry.admin"
         "roles/secretmanager.admin"
         "roles/compute.networkAdmin"
+        "roles/run.admin"
+        "roles/iam.serviceAccountAdmin"
+        "roles/resourcemanager.projectIamAdmin"
+        "roles/storage.admin"
+        "roles/cloudbuild.builds.editor"
+        "roles/firebase.admin"
+        "roles/vpcaccess.admin"
+        "roles/servicenetworking.networksAdmin"
+        "roles/cloudsql.admin"
     )
 
     for ROLE in "${REQUIRED_ROLES[@]}"; do
