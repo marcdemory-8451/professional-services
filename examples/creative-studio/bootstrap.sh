@@ -571,6 +571,25 @@ setup_db_secrets() {
             --quiet
 
         success "Secret '$SECRET_NAME' created successfully."
+
+        # Grant the current user access to read the secret (required for Terraform)
+        info "Granting current user access to '$SECRET_NAME'..."
+        gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
+            --member="user:$(gcloud config get-value account)" \
+            --role="roles/secretmanager.secretAccessor" \
+            --project="$GCP_PROJECT_ID" \
+            --quiet
+
+        success "IAM binding added for current user."
+    else
+        info "Secret '$SECRET_NAME' already exists. Ensuring current user has access..."
+
+        # Even if secret exists, ensure current user has access
+        gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
+            --member="user:$(gcloud config get-value account)" \
+            --role="roles/secretmanager.secretAccessor" \
+            --project="$GCP_PROJECT_ID" \
+            --quiet 2>/dev/null || info "IAM binding may already exist."
     fi
 }
 
