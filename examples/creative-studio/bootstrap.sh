@@ -294,8 +294,51 @@ setup_project() {
     success "Project '$GCP_PROJECT_ID' is configured."
 }
 
+ensure_admin_permissions() {
+    step 4 "Ensuring Required Admin Permissions"
+
+    local CURRENT_USER=$(gcloud config get-value account 2>/dev/null)
+    if [ -z "$CURRENT_USER" ]; then
+        fail "Could not determine current gcloud user. Please run 'gcloud auth login' first."
+    fi
+
+    info "Checking permissions for user: ${C_YELLOW}${CURRENT_USER}${C_RESET}"
+
+    # Define required roles for Terraform to succeed
+    local REQUIRED_ROLES=(
+        "roles/artifactregistry.admin"
+        "roles/secretmanager.admin"
+    )
+
+    for ROLE in "${REQUIRED_ROLES[@]}"; do
+        info "Checking for role: ${ROLE}..."
+
+        # Check if the user already has this role
+        local HAS_ROLE=$(gcloud projects get-iam-policy "$GCP_PROJECT_ID" \
+            --flatten="bindings[].members" \
+            --filter="bindings.role:${ROLE} AND bindings.members:user:${CURRENT_USER}" \
+            --format="value(bindings.role)" 2>/dev/null || echo "")
+
+        if [ -n "$HAS_ROLE" ]; then
+            success "  ✓ Already have ${ROLE}"
+        else
+            warn "  ✗ Missing ${ROLE}"
+            info "  Granting ${ROLE} to ${CURRENT_USER}..."
+
+            gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+                --member="user:${CURRENT_USER}" \
+                --role="${ROLE}" \
+                --quiet || fail "Failed to grant ${ROLE}. You may need organization admin privileges."
+
+            success "  ✓ Successfully granted ${ROLE}"
+        fi
+    done
+
+    success "All required admin permissions are in place."
+}
+
 setup_repo() {
-    step 4 "Configuring Git Repository"
+    step 5 "Configuring Git Repository"
 
     # Since the script is run via curl, it never starts inside a repo. We must clone it.
     warn "Please fork the main repository first: ${UPSTREAM_REPO_URL}/fork"
@@ -381,7 +424,7 @@ setup_repo() {
 }
 
 configure_environment() {
-    step 5 "Configuring Terraform Environment";
+    step 6 "Configuring Terraform Environment";
     cd "$REPO_ROOT/infra"
     if [ -z "$ENV_NAME" ]; then
         prompt "What would you like to call this deployment environment?"; read -p "   Environment Name [default value: $DEFAULT_ENV_NAME]: " ENV_NAME < /dev/tty
@@ -430,7 +473,7 @@ configure_environment() {
 }
 
 handle_manual_steps() {
-    step 6 "Manual Steps Required"; cd "$REPO_ROOT/infra"; TFVARS_FILE_PATH="$ENV_DIR/$ENV_NAME.tfvars"
+    step 7 "Manual Steps Required"; cd "$REPO_ROOT/infra"; TFVARS_FILE_PATH="$ENV_DIR/$ENV_NAME.tfvars"
     info "Enabling required Google Cloud APIs..."; gcloud services enable cloudbuild.googleapis.com secretmanager.googleapis.com firebase.googleapis.com iap.googleapis.com identitytoolkit.googleapis.com texttospeech.googleapis.com --project="$GCP_PROJECT_ID"
     if [ -z "$GITHUB_CONN_NAME" ]; then
         prompt "\nDo you already have a Cloud Build Host Connection for GitHub in this project? (y/n)"; read -r REPLY < /dev/tty
@@ -470,7 +513,7 @@ handle_manual_steps() {
 }
 
 setup_firebase_app() {
-    step 7 "Automating Firebase Web App Configuration"; cd "$REPO_ROOT"
+    step 8 "Automating Firebase Web App Configuration"; cd "$REPO_ROOT"
 
     info "Checking for existing Firebase web app named '$FE_SERVICE_NAME'...";
     if ! firebase apps:list --project="$GCP_PROJECT_ID" | grep -q "$FE_SERVICE_NAME"; then
@@ -495,7 +538,7 @@ setup_firebase_app() {
 }
 
 populate_oauth_secrets() {
-    step 8 "Automating OAuth Secret Population"
+    step 9 "Automating OAuth Secret Population"
     cd "$REPO_ROOT"
     info "Looking for the OAuth 2.0 Web Client ID using the Firebase Management API..."
 
@@ -542,7 +585,7 @@ populate_oauth_secrets() {
 }
 
 setup_db_secrets() {
-    step 9 "Configuring Database Secrets" # Renumber subsequent steps
+    step 10 "Configuring Database Secrets" # Renumber subsequent steps
     
     # 1. Enable required APIs first
     info "Enabling Secret Manager and SQL Admin APIs..."
@@ -594,7 +637,7 @@ setup_db_secrets() {
 }
 
 run_terraform() {
-    step 10 "Deploying Infrastructure with Terraform";
+    step 11 "Deploying Infrastructure with Terraform";
 	TFVARS_FILE_PATH="$REPO_ROOT/infra/environments/$ENV_NAME/$ENV_NAME.tfvars"; info "Navigating to $REPO_ROOT/infra/environments/$ENV_NAME..."; cd "$REPO_ROOT/infra/environments/$ENV_NAME"
     info "Initializing Terraform..."; terraform init -reconfigure
     info "Planning Terraform changes..."; terraform plan -var-file="$TFVARS_FILE_PATH"
@@ -604,7 +647,7 @@ run_terraform() {
 }
 
 update_oauth_client() {
-    step 11 "Configuring OAuth Client URIs"; cd "$REPO_ROOT"
+    step 12 "Configuring OAuth Client URIs"; cd "$REPO_ROOT"
     if [ -z "$AUTO_OAUTH_CLIENT_ID" ]; then warn "Could not find OAuth Client ID automatically. Skipping URI update."; return; fi
     info "Fetching full OAuth client name..."; local OAUTH_CLIENT_FULL_NAME=$(gcloud iap oauth-clients list "$GCP_PROJECT_ID" --format="json" | jq -r --arg clientid "$AUTO_OAUTH_CLIENT_ID" '.[] | select(.name | contains($clientid)) | .name')
     if [ -z "$OAUTH_CLIENT_FULL_NAME" ]; then warn "Could not resolve the full name for the OAuth client. Skipping URI update."; return; fi
@@ -616,7 +659,7 @@ update_oauth_client() {
 }
 
 update_secrets() {
-    step 12 "Updating Remaining Secrets"; info "Navigating to $REPO_ROOT/infra/environments/$ENV_NAME..."; cd "$REPO_ROOT/infra/environments/$ENV_NAME"
+    step 13 "Updating Remaining Secrets"; info "Navigating to $REPO_ROOT/infra/environments/$ENV_NAME..."; cd "$REPO_ROOT/infra/environments/$ENV_NAME"
     info "Populating values in Secret Manager..."; local TERRAFORM_OUTPUTS=$(terraform output -json)
     local FRONTEND_SECRETS=$(echo "$TERRAFORM_OUTPUTS" | jq -r .frontend_secrets.value[]); local BACKEND_SECRETS=$(echo "$TERRAFORM_OUTPUTS" | jq -r .backend_secrets.value[])
     local ALL_SECRETS=$(echo "${FRONTEND_SECRETS} ${BACKEND_SECRETS}" | tr ' ' '\n' | sort -u | grep .)
@@ -685,7 +728,7 @@ update_secrets() {
 }
 
 seed_data() {
-    step 13 "Seeding Initial Data (Workspaces, Templates, Assets)"
+    step 14 "Seeding Initial Data (Workspaces, Templates, Assets)"
 
     info "The user running this script will be set as the owner of initial data."
     local CURRENT_USER=$(gcloud config get-value account 2>/dev/null)
@@ -758,7 +801,7 @@ seed_data() {
 
 
 trigger_builds() {
-    step 14 "Triggering Initial Builds"; cd "$REPO_ROOT"
+    step 15 "Triggering Initial Builds"; cd "$REPO_ROOT"
     prompt "Would you like to trigger the initial builds for the frontend and backend now? (y/n)"; read -r REPLY < /dev/tty
     if [[ ! $REPLY =~ ^[Yy]$ ]]; then info "You can trigger the builds manually later by pushing a commit or via the Cloud Build UI."; return; fi
     info "Triggering backend build..."; gcloud builds triggers run "${BE_SERVICE_NAME}-trigger" --branch="$GITHUB_BRANCH" --project="$GCP_PROJECT_ID" --region="us-central1"
@@ -785,7 +828,9 @@ main() {
     declare -a steps_to_run=(
         "check_prerequisites"
         "check_and_install_terraform"
-        "setup_project" "setup_repo"
+        "setup_project"
+        "ensure_admin_permissions"
+        "setup_repo"
         "configure_environment"
         "handle_manual_steps"
         "setup_firebase_app"
@@ -795,12 +840,12 @@ main() {
         "update_oauth_client"
         "update_secrets"
         "seed_data"
-        "trigger_builds" 
+        "trigger_builds"
     )
     for i in "${!steps_to_run[@]}"; do
         step_num=$((i + 1))
         if (( LAST_COMPLETED_STEP < step_num )); then
-            if [ -z "$STATE_FILE" ] && [ "$step_num" -gt 4 ]; then
+            if [ -z "$STATE_FILE" ] && [ "$step_num" -gt 5 ]; then
                 STATE_FILE="$REPO_ROOT/infra/environments/$ENV_NAME/.bootstrap_state"
                 write_state "REPO_ROOT" "$REPO_ROOT"
             fi
@@ -808,7 +853,7 @@ main() {
         fi
     done
 
-    step 14 "🎉 Deployment Complete! 🎉";
+    step 16 "🎉 Deployment Complete! 🎉";
     info "Fetching your application URLs...";
     cd "$REPO_ROOT/infra/environments/$ENV_NAME"
 
