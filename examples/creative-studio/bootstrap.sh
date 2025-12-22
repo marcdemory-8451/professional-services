@@ -329,6 +329,7 @@ ensure_admin_permissions() {
             gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
                 --member="user:${CURRENT_USER}" \
                 --role="${ROLE}" \
+                --condition=None \
                 --quiet || fail "Failed to grant ${ROLE}. You may need organization admin privileges."
 
             success "  ✓ Successfully granted ${ROLE}"
