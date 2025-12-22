@@ -26,3 +26,9 @@ variable "accessor_sa_email" {
   type        = string
   description = "The email of the service account that will be granted accessor permission."
 }
+
+variable "secret_region" {
+  type        = string
+  description = "The region where secrets will be replicated (e.g., us-central1)."
+  default     = "us-central1"
+}
