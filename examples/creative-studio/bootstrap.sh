@@ -553,6 +553,15 @@ setup_db_secrets() {
     # 2. Check if the secret already exists
     if gcloud secrets describe "$SECRET_NAME" --project="$GCP_PROJECT_ID" > /dev/null 2>&1; then
         info "Secret '$SECRET_NAME' already exists. Skipping creation."
+
+        # Even if secret exists, ensure current user has access
+        gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
+            --member="user:$(gcloud config get-value account)" \
+            --role="roles/secretmanager.secretAccessor" \
+            --project="$GCP_PROJECT_ID" \
+            --quiet 2>/dev/null || info "IAM binding may already exist."
+
+        success "IAM binding added for current user."
     else
         info "Creating new secret '$SECRET_NAME'..."
         
@@ -581,15 +590,6 @@ setup_db_secrets() {
             --quiet
 
         success "IAM binding added for current user."
-    else
-        info "Secret '$SECRET_NAME' already exists. Ensuring current user has access..."
-
-        # Even if secret exists, ensure current user has access
-        gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
-            --member="user:$(gcloud config get-value account)" \
-            --role="roles/secretmanager.secretAccessor" \
-            --project="$GCP_PROJECT_ID" \
-            --quiet 2>/dev/null || info "IAM binding may already exist."
     fi
 }
 
